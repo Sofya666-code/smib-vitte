@@ -347,3 +347,47 @@ class CabinetWindow(tk.Toplevel):
                    command=app.open_incidents).pack(side="left", padx=3)
         ttk.Button(bar, text="Сменить пароль",
                    command=lambda: PasswordDialog(app)).pack(side="left")
+
+
+class HelpWindow(tk.Toplevel):
+    """Справка по системе с указанием автора разработки."""
+
+    TEXT = (
+        "{title}\nВерсия {version}\n\n"
+        "Назначение: учет информационных активов, угроз и уязвимостей, "
+        "оценка рисков информационной безопасности по шкале "
+        "«вероятность x ущерб», выбор мер защиты по ГОСТ Р ИСО/МЭК "
+        "27002-2021, регистрация инцидентов и планирование внутренних "
+        "аудитов СМИБ.\n\n"
+        "Роли:\n"
+        "  Администратор - пользователи, настройки, журнал действий;\n"
+        "  Специалист по ИБ - реестры, риски, инциденты, аудиты, отчеты;\n"
+        "  Сотрудник - сообщение об инцидентах и личный кабинет.\n\n"
+        "Уровень риска: Риск = Вероятность x Ущерб (от 1 до 25). Границы "
+        "уровней задаются в настройках.\n\n"
+        "Горячие клавиши: Enter - сохранить в форме, Esc - закрыть форму, "
+        "двойной щелчок по строке - изменить запись.\n\n"
+        "Организация: {org}\n"
+        "Разработчик: {author}, 09.03.03 «Прикладная информатика», "
+        "профиль «Кибербезопасность цифрового предприятия»."
+    )
+
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.title(f"Справка - {APP_NAME}")
+        self.geometry("640x460")
+        text = tk.Text(self, wrap="word", padx=10, pady=10)
+        text.insert("1.0", self.TEXT.format(
+            title=APP_TITLE, version=APP_VERSION, org=ORGANIZATION,
+            author=AUTHOR))
+        text.config(state="disabled")
+        text.pack(fill="both", expand=True)
+
+
+def safe_call(parent, func, *args):
+    """Выполняет действие и показывает ошибку базы данных окном."""
+    try:
+        return func(*args)
+    except DatabaseError as exc:
+        messagebox.showerror("Ошибка", str(exc), parent=parent)
+        return None
