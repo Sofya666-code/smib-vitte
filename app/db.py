@@ -118,3 +118,36 @@ class Database:
             self.conn.rollback()
             raise DatabaseError(self._friendly(exc)) from exc
         return new_id
+
+    @staticmethod
+    def _friendly(exc: Exception) -> str:
+        """Переводит типовые ошибки СУБД на понятный язык."""
+        text = str(exc).lower()
+        if "unique" in text:
+            return "Запись с таким значением уже существует"
+        if "foreign key" in text:
+            return ("Запись связана с другими данными, "
+                    "сначала удалите или измените связанные записи")
+        if "check" in text:
+            return "Значение выходит за допустимый диапазон"
+        return f"Ошибка базы данных: {exc}"
+
+    def init_schema(self) -> None:
+        """Создает таблицы, если их еще нет."""
+        sql = SCHEMA_FILE.read_text(encoding="utf-8")
+        if self.engine != "postgres":
+            sql = _schema_for_sqlite(sql)
+        # Убираем комментарии и выполняем команды по одной
+        sql = re.sub(r"--[^\n]*", "", sql)
+        cur = self.conn.cursor()
+        for statement in sql.split(";"):
+            if statement.strip():
+                cur.execute(statement)
+        self.conn.commit()
+
+    def is_empty(self) -> bool:
+        """Проверяет, заполнена ли база начальными данными."""
+        try:
+            return not self.scalar("SELECT COUNT(*) FROM roles")
+        except DatabaseError:
+            return True
