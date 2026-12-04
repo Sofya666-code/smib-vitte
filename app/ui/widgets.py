@@ -226,3 +226,49 @@ class TableWindow(tk.Toplevel):
             self.tree.bind("<Double-1>", lambda _e: self.edit())
         self.status = ttk.Label(self, anchor="w")
         self.status.grid(row=2, column=0, sticky="ew", **PAD)
+
+    def refresh(self) -> None:
+        """Загружает записи из базы данных заново."""
+        try:
+            loader = self.spec.get("loader")
+            if loader:
+                self.rows = loader(self.app)
+            else:
+                sql, params = self.spec["sql"], ()
+                filt = self.spec.get("role_filter")
+                if filt:
+                    sql, params = filt(self.app, sql)
+                self.rows = self.app.db.query(sql, params)
+        except DatabaseError as exc:
+            messagebox.showerror("Ошибка", str(exc), parent=self)
+            self.rows = []
+        self._fill()
+
+    def _fill(self) -> None:
+        """Отображает строки с учетом строки поиска."""
+        self.tree.delete(*self.tree.get_children())
+        needle = self.search.get().lower().strip()
+        keys = [c[0] for c in self.spec["columns"]]
+        shown = 0
+        for row in self.rows:
+            values = ["" if row.get(k) is None else row.get(k)
+                      for k in keys]
+            if needle and needle not in " ".join(map(str, values)).lower():
+                continue
+            tag = row.get("level") or row.get("tag") or ""
+            self.tree.insert("", "end", iid=str(row["id"]), values=values,
+                             tags=(tag,))
+            shown += 1
+        self.status.config(text=f"Показано записей: {shown} "
+                                f"из {len(self.rows)}")
+
+    def _sort(self, key: str) -> None:
+        """Сортировка по щелчку на заголовке столбца."""
+        reverse = getattr(self, "_sort_key", None) == key
+        self.rows.sort(key=lambda r: (r.get(key) is None,
+                                      str(r.get(key)).zfill(12)
+                                      if isinstance(r.get(key), int)
+                                      else str(r.get(key))),
+                       reverse=reverse)
+        self._sort_key = None if reverse else key
+        self._fill()
