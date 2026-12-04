@@ -65,3 +65,34 @@ CREATE TABLE IF NOT EXISTS vulnerabilities (
     description TEXT
 );
 
+CREATE TABLE IF NOT EXISTS risks (
+    id SERIAL PRIMARY KEY,
+    asset_id INTEGER NOT NULL REFERENCES assets(id),
+    threat_id INTEGER NOT NULL REFERENCES threats(id),
+    vulnerability_id INTEGER REFERENCES vulnerabilities(id),
+    probability INTEGER NOT NULL CHECK (probability BETWEEN 1 AND 5),
+    impact INTEGER NOT NULL CHECK (impact BETWEEN 1 AND 5),
+    treatment VARCHAR(30) NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    owner_id INTEGER REFERENCES users(id),
+    review_date DATE
+);
+
+CREATE TABLE IF NOT EXISTS controls (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(20) NOT NULL,
+    name VARCHAR(250) NOT NULL,
+    control_type VARCHAR(50) NOT NULL,
+    cost NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    status VARCHAR(30) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS risk_controls (
+    id SERIAL PRIMARY KEY,
+    risk_id INTEGER NOT NULL REFERENCES risks(id) ON DELETE CASCADE,
+    control_id INTEGER NOT NULL REFERENCES controls(id),
+    residual_probability INTEGER NOT NULL
+        CHECK (residual_probability BETWEEN 1 AND 5),
+    residual_impact INTEGER NOT NULL CHECK (residual_impact BETWEEN 1 AND 5)
+);
+
