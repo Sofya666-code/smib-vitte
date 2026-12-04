@@ -45,3 +45,38 @@ class Services:
         self.db.execute("INSERT INTO action_log (user_id, action, details, "
                         "created_at) VALUES (?, ?, ?, ?)",
                         (user_id, action, details, stamp))
+
+    # ----- вход -----
+    def login(self, login: str, password: str) -> Session:
+        """Проверяет логин и пароль, блокирует после серии ошибок."""
+        rows = self.db.query(
+            "SELECT u.*, r.code AS role_code FROM users u "
+            "JOIN roles r ON r.id = u.role_id WHERE u.login = ?",
+            (login.strip(),))
+        if not rows:
+            raise AuthError("Неверный логин или пароль")
+        user = rows[0]
+        if not user["is_active"]:
+            raise AuthError("Учетная запись заблокирована. "
+                            "Обратитесь к администратору")
+        if not check_password(password, user["password_hash"]):
+            attempts = user["failed_attempts"] + 1
+            limit = self.setting_int("max_attempts", 5)
+            active = 0 if attempts >= limit else 1
+            self.db.execute("UPDATE users SET failed_attempts = ?, "
+                            "is_active = ? WHERE id = ?",
+                            (attempts, active, user["id"]))
+            self.db.execute(
+                "INSERT INTO action_log (user_id, action, details, "
+                "created_at) VALUES (?, ?, ?, ?)",
+                (user["id"], "Неудачный вход", f"Попытка {attempts}",
+                 datetime.datetime.now().strftime("%Y-%m-%d %H:%M")))
+            if not active:
+                raise AuthError("Превышено число попыток. "
+                                "Учетная запись заблокирована")
+            raise AuthError("Неверный логин или пароль")
+        self.db.execute("UPDATE users SET failed_attempts = 0 "
+                        "WHERE id = ?", (user["id"],))
+        self.session = Session(user)
+        self.log("Вход в систему", user["login"])
+        return self.session
