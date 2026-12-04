@@ -180,3 +180,39 @@ class App:
         for key, label in list(self.tiles.items()):
             if label.winfo_exists():
                 label.config(text=str(stats.get(key, 0)))
+
+    # ----- открытие окон -----
+    def single(self, key: str, cls) -> None:
+        """Открывает окно в одном экземпляре или поднимает открытое."""
+        win = self.windows.get(key)
+        if win is not None and win.winfo_exists():
+            win.deiconify()
+            win.lift()
+            return
+        self.windows[key] = cls(self)
+
+    def open(self, spec: dict) -> None:
+        key = spec["title"]
+        win = self.windows.get(key)
+        if win is not None and win.winfo_exists():
+            win.lift()
+            return
+        if not self.services.session.can(spec["section"]):
+            messagebox.showwarning("Доступ", "Недостаточно прав")
+            return
+        self.windows[key] = TableWindow(self, spec)
+
+    def open_incidents(self) -> None:
+        spec = dict(entities.INCIDENTS)
+        spec["extra_buttons"] = lambda win: [
+            ("Вложения", lambda: self._attachments(win))]
+        self.open(spec)
+
+    def _attachments(self, win) -> None:
+        incident_id = win.selected_id()
+        if incident_id is not None:
+            AttachmentsWindow(self, incident_id)
+            win.refresh()
+
+
+__all__ = ["App", "PAD"]
