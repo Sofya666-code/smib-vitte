@@ -90,3 +90,14 @@ class Services:
         self.db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
                         (hash_password(new), self.session.user_id))
         self.log("Смена пароля")
+
+    # ----- риски -----
+    def risk_level(self, score: int) -> str:
+        """Определяет уровень риска по шкале из настроек."""
+        low = self.setting_int("low_max", 6)
+        medium = self.setting_int("medium_max", 12)
+        if score <= low:
+            return LEVEL_LOW
+        if score <= medium:
+            return LEVEL_MEDIUM
+        return LEVEL_HIGH
