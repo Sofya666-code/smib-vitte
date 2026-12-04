@@ -98,3 +98,57 @@ class EditDialog(tk.Toplevel):
                     str(value)[:10]).strftime("%d.%m.%Y")
             widget.insert(0, str(value))
         return widget
+
+    def _read(self, field: dict):
+        """Читает и проверяет значение одного поля."""
+        widget = self.widgets[field["name"]]
+        kind = field["kind"]
+        if kind == "memo":
+            text = widget.get("1.0", "end").strip()
+        else:
+            text = widget.get().strip()
+        if not text:
+            if field.get("required"):
+                raise ValidationError("поле обязательно для заполнения")
+            return None
+        if kind == "int":
+            if not text.lstrip("-").isdigit():
+                raise ValidationError("нужно целое число")
+            number = int(text)
+            low, high = field.get("min"), field.get("max")
+            if (low is not None and number < low) or (
+                    high is not None and number > high):
+                raise ValidationError(f"допустимо от {low} до {high}")
+            return number
+        if kind == "money":
+            try:
+                number = float(text.replace(",", ".").replace(" ", ""))
+            except ValueError as exc:
+                raise ValidationError("нужно число, например 15000") \
+                    from exc
+            if number < 0:
+                raise ValidationError("сумма не может быть меньше нуля")
+            return round(number, 2)
+        if kind == "date":
+            return parse_date(text)
+        if kind == "fk":
+            pairs = self.lookups[field["name"]]
+            return next(i for i, t in pairs if t == text)
+        if len(text) > field.get("max_len", 250) and kind != "memo":
+            raise ValidationError("слишком длинное значение")
+        return text
+
+    def _on_save(self) -> None:
+        """Проверяет все поля и закрывает окно при успехе."""
+        data = {}
+        for field in self.fields:
+            try:
+                data[field["name"]] = self._read(field)
+            except ValidationError as exc:
+                messagebox.showwarning(
+                    "Проверка данных", f"«{field['label']}»: {exc}",
+                    parent=self)
+                self.widgets[field["name"]].focus_set()
+                return
+        self.result = data
+        self.destroy()
