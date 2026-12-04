@@ -64,3 +64,23 @@ def password_problems(password: str, min_length: int = 8) -> list:
     if password.lower() == password or password.upper() == password:
         problems.append("строчные и прописные буквы")
     return problems
+
+
+class Session:
+    """Сведения о вошедшем пользователе и проверка его прав."""
+
+    def __init__(self, user: dict):
+        self.user = user
+        self.role = user["role_code"]
+
+    @property
+    def user_id(self) -> int:
+        return self.user["id"]
+
+    @property
+    def role_name(self) -> str:
+        return ROLE_NAMES.get(self.role, self.role)
+
+    def can(self, section: str, action: str = "r") -> bool:
+        """Разрешено ли действие action в разделе section."""
+        return action in ACCESS_MATRIX.get(self.role, {}).get(section, "")
