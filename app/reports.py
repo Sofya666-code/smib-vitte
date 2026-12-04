@@ -81,3 +81,65 @@ def export_table(title: str, headers: list, rows: list,
     path = folder / f"{title} {_stamp()}.xlsx"
     wb.save(path)
     return path
+
+
+def _base_document(title: str, org: str) -> Document:
+    """Создает документ Word с шапкой организации."""
+    doc = Document()
+    style = doc.styles["Normal"]
+    style.font.name = "Times New Roman"
+    style.font.size = Pt(12)
+    head = doc.add_paragraph(org)
+    head.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    caption = doc.add_paragraph()
+    caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = caption.add_run(title.upper())
+    run.bold = True
+    run.font.size = Pt(14)
+    doc.add_paragraph(
+        "Дата формирования: "
+        + datetime.date.today().strftime("%d.%m.%Y"))
+    return doc
+
+
+def _add_table(doc, headers: list, rows: list) -> None:
+    table = doc.add_table(rows=1, cols=len(headers))
+    table.style = "Table Grid"
+    for cell, text in zip(table.rows[0].cells, headers):
+        cell.text = text
+        cell.paragraphs[0].runs[0].bold = True
+    for row in rows:
+        cells = table.add_row().cells
+        for cell, value in zip(cells, row):
+            cell.text = "" if value is None else str(value)
+
+
+def export_incident_report(services, date_from: str, date_to: str,
+                           folder: Path) -> Path:
+    """Отчет об инцидентах ИБ за период в Word."""
+    org = services.setting("org_name")
+    doc = _base_document("Отчет об инцидентах информационной "
+                         "безопасности", org)
+    doc.add_paragraph(f"Период: с {date_from} по {date_to}")
+    rows = services.db.query(
+        "SELECT i.id, i.detected_at, i.title, i.severity, i.status, "
+        "a.name AS asset, i.resolution FROM incidents i "
+        "LEFT JOIN assets a ON a.id = i.asset_id "
+        "WHERE i.detected_at BETWEEN ? AND ? ORDER BY i.detected_at",
+        (date_from, date_to))
+    closed = sum(1 for r in rows if r["status"] == "Закрыт")
+    doc.add_paragraph(f"Зарегистрировано инцидентов: {len(rows)}, "
+                      f"из них закрыто: {closed}.")
+    _add_table(doc, ["№", "Дата", "Инцидент", "Тяжесть", "Статус",
+                     "Актив", "Принятые меры"],
+               [[r["id"], r["detected_at"], r["title"], r["severity"],
+                 r["status"], r["asset"], r["resolution"] or "-"]
+                for r in rows])
+    doc.add_paragraph()
+    doc.add_paragraph("Ответственный: "
+                      + services.session.user["full_name"])
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"Отчет об инцидентах {_stamp()}.docx"
+    doc.save(path)
+    services.log("Отчет", f"Инциденты {date_from} - {date_to}")
+    return path
