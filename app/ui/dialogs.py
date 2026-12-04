@@ -88,3 +88,70 @@ class RiskMatrixWindow(tk.Toplevel):
                            text="Ущерб")
         canvas.create_text(30, 10 + 2.5 * size, text="Вероятность",
                            angle=90)
+
+
+class AttachmentsWindow(tk.Toplevel):
+    """Файлы-доказательства к инциденту: загрузка с диска и выгрузка."""
+
+    def __init__(self, app, incident_id: int):
+        super().__init__(app.root)
+        self.app = app
+        self.incident_id = incident_id
+        self.title(f"Вложения к инциденту №{incident_id}")
+        self.geometry("620x320")
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        self.listbox = tk.Listbox(self)
+        self.listbox.grid(row=0, column=0, sticky="nsew", **PAD)
+        bar = ttk.Frame(self)
+        bar.grid(row=1, column=0, sticky="e", **PAD)
+        ttk.Button(bar, text="Загрузить файл...",
+                   command=self.upload).pack(side="left", padx=3)
+        ttk.Button(bar, text="Сохранить на диск...",
+                   command=self.download).pack(side="left", padx=3)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.files = self.app.db.query(
+            "SELECT id, file_name, uploaded_at FROM attachments "
+            "WHERE incident_id = ? ORDER BY id", (self.incident_id,))
+        self.listbox.delete(0, "end")
+        for f in self.files:
+            self.listbox.insert("end", f"{f['file_name']}  "
+                                       f"({f['uploaded_at']})")
+
+    def upload(self) -> None:
+        """Чтение файла из файловой системы и запись в базу."""
+        name = filedialog.askopenfilename(
+            parent=self, title="Выберите файл",
+            filetypes=[("Документы и снимки", "*.pdf *.docx *.xlsx *.txt "
+                        "*.png *.jpg *.log"), ("Все файлы", "*.*")])
+        if not name:
+            return
+        path = Path(name)
+        if path.stat().st_size > MAX_FILE_MB * 1024 * 1024:
+            messagebox.showwarning("Загрузка", f"Файл больше "
+                                   f"{MAX_FILE_MB} МБ", parent=self)
+            return
+        self.app.db.execute(
+            "INSERT INTO attachments (incident_id, file_name, file_data, "
+            "uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?)",
+            (self.incident_id, path.name, path.read_bytes(),
+             self.app.services.session.user_id,
+             datetime.date.today().isoformat()))
+        self.app.services.log("Загрузка файла", path.name)
+        self.refresh()
+
+    def download(self) -> None:
+        sel = self.listbox.curselection()
+        if not sel:
+            messagebox.showinfo("Вложения", "Выберите файл в списке",
+                                parent=self)
+            return
+        item = self.files[sel[0]]
+        target = filedialog.asksaveasfilename(
+            parent=self, initialfile=item["file_name"])
+        if target:
+            data = self.app.db.scalar("SELECT file_data FROM attachments "
+                                      "WHERE id = ?", (item["id"],))
+            Path(target).write_bytes(bytes(data))
