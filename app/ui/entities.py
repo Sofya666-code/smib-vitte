@@ -162,3 +162,66 @@ CONTROLS = {
          "options": ["Планируется", "Внедряется", "Внедрена"]},
     ],
 }
+
+INCIDENT_FIELDS_FULL = [
+    {"name": "title", "label": "Краткое описание", "kind": "text",
+     "required": True},
+    {"name": "description", "label": "Подробности", "kind": "memo"},
+    {"name": "asset_id", "label": "Затронутый актив", "kind": "fk",
+     "sql": FK_ASSETS},
+    {"name": "detected_at", "label": "Дата обнаружения", "kind": "date",
+     "required": True},
+    {"name": "severity", "label": "Тяжесть", "kind": "choice",
+     "required": True, "options": ["Низкая", "Средняя", "Высокая"]},
+    {"name": "status", "label": "Статус", "kind": "choice",
+     "required": True,
+     "options": ["Новый", "В работе", "Расследование", "Закрыт"]},
+    {"name": "resolved_at", "label": "Дата закрытия", "kind": "date"},
+    {"name": "resolution", "label": "Принятые меры", "kind": "memo"},
+]
+
+INCIDENT_FIELDS_EMPLOYEE = INCIDENT_FIELDS_FULL[:5]
+
+
+def _incident_fields(app) -> list:
+    if app.services.session.role == "employee":
+        return INCIDENT_FIELDS_EMPLOYEE
+    return INCIDENT_FIELDS_FULL
+
+
+def _incident_extra(app) -> dict:
+    extra = {"reported_by": app.services.session.user_id}
+    if app.services.session.role == "employee":
+        extra["status"] = "Новый"
+    return extra
+
+
+def _incident_filter(app, sql: str):
+    """Сотрудник видит только инциденты, о которых сообщил сам."""
+    if app.services.session.role == "employee":
+        sql = sql.replace("ORDER BY", "WHERE i.reported_by = ? ORDER BY")
+        return sql, (app.services.session.user_id,)
+    return sql, ()
+
+
+INCIDENTS = {
+    "title": "Журнал инцидентов информационной безопасности",
+    "section": "incidents",
+    "table": "incidents",
+    "geometry": "1100x520",
+    "sql": ("SELECT i.id, i.detected_at, i.title, a.name AS asset, "
+            "i.severity, i.status, u.full_name AS author, "
+            "(SELECT COUNT(*) FROM attachments f WHERE f.incident_id = "
+            "i.id) AS files FROM incidents i "
+            "LEFT JOIN assets a ON a.id = i.asset_id "
+            "LEFT JOIN users u ON u.id = i.reported_by "
+            "ORDER BY i.detected_at DESC"),
+    "role_filter": _incident_filter,
+    "columns": [("id", "№", 40), ("detected_at", "Дата", 85),
+                ("title", "Инцидент", 300), ("asset", "Актив", 200),
+                ("severity", "Тяжесть", 75), ("status", "Статус", 100),
+                ("author", "Сообщил", 190), ("files", "Файлы", 50)],
+    "fields_for": _incident_fields,
+    "insert_extra": _incident_extra,
+    "defaults": _today,
+}
