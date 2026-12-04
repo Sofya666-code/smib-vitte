@@ -151,3 +151,37 @@ class UsersWindow(tk.Toplevel):
         messagebox.showinfo("Сброс пароля", f"Новый временный пароль: "
                             f"{password}", parent=self)
         self.refresh()
+
+    def toggle_active(self) -> None:
+        user_id = self._selected()
+        if user_id is None:
+            return
+        if user_id == self.app.services.session.user_id:
+            messagebox.showwarning("Пользователи", "Нельзя заблокировать "
+                                   "собственную учетную запись",
+                                   parent=self)
+            return
+        self.app.db.execute("UPDATE users SET is_active = 1 - is_active, "
+                            "failed_attempts = 0 WHERE id = ?", (user_id,))
+        self.app.services.log("Блокировка/разблокировка", str(user_id))
+        self.refresh()
+
+    def show_matrix(self) -> None:
+        """Отображает матрицу доступа ролей к разделам."""
+        from app.security import ACCESS_MATRIX, ROLE_NAMES
+        win = tk.Toplevel(self)
+        win.title("Матрица доступа ролей")
+        sections = sorted({s for m in ACCESS_MATRIX.values() for s in m})
+        tree = ttk.Treeview(win, columns=["section"] + list(ACCESS_MATRIX),
+                            show="headings", height=len(sections))
+        tree.heading("section", text="Раздел")
+        for role in ACCESS_MATRIX:
+            tree.heading(role, text=ROLE_NAMES[role])
+            tree.column(role, width=130, anchor="center")
+        for section in sections:
+            tree.insert("", "end", values=[section] + [
+                ACCESS_MATRIX[r].get(section, "-")
+                for r in ACCESS_MATRIX])
+        tree.pack(fill="both", expand=True, **PAD)
+        ttk.Label(win, text="r - просмотр, w - изменение, d - удаление, "
+                  "x - выгрузка").pack(**PAD)
