@@ -80,3 +80,13 @@ class Services:
         self.session = Session(user)
         self.log("Вход в систему", user["login"])
         return self.session
+
+    def change_password(self, old: str, new: str) -> None:
+        """Смена пароля текущим пользователем."""
+        stored = self.db.scalar("SELECT password_hash FROM users "
+                                "WHERE id = ?", (self.session.user_id,))
+        if not check_password(old, stored):
+            raise AuthError("Текущий пароль введен неверно")
+        self.db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+                        (hash_password(new), self.session.user_id))
+        self.log("Смена пароля")
