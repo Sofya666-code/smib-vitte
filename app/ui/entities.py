@@ -94,3 +94,44 @@ VULNERABILITIES = {
         {"name": "description", "label": "Описание", "kind": "memo"},
     ],
 }
+
+
+def _risk_loader(app) -> list:
+    return app.services.risk_register()
+
+
+RISKS = {
+    "title": "Реестр рисков информационной безопасности",
+    "section": "risks",
+    "table": "risks",
+    "geometry": "1180x540",
+    "loader": _risk_loader,
+    "columns": [("id", "№", 40), ("asset", "Актив", 210),
+                ("threat_code", "Угроза", 70),
+                ("vulnerability", "Уязвимость", 230),
+                ("probability", "В", 35), ("impact", "У", 35),
+                ("score", "Риск", 45), ("level", "Уровень", 75),
+                ("treatment", "Обработка", 85),
+                ("residual", "Остат.", 50), ("status", "Статус", 95),
+                ("review_date", "Пересмотр", 85)],
+    "fields": [
+        {"name": "asset_id", "label": "Актив", "kind": "fk",
+         "sql": FK_ASSETS, "required": True},
+        {"name": "threat_id", "label": "Угроза", "kind": "fk",
+         "sql": FK_THREATS, "required": True},
+        {"name": "vulnerability_id", "label": "Уязвимость", "kind": "fk",
+         "sql": FK_VULNS},
+        dict(SCALE_5, name="probability", label="Вероятность (1-5)"),
+        dict(SCALE_5, name="impact", label="Ущерб (1-5)"),
+        {"name": "treatment", "label": "Способ обработки",
+         "kind": "choice", "required": True,
+         "options": ["Снижение", "Принятие", "Избежание", "Передача"]},
+        {"name": "status", "label": "Статус", "kind": "choice",
+         "required": True,
+         "options": ["Выявлен", "В обработке", "Принят", "Закрыт"]},
+        {"name": "owner_id", "label": "Владелец риска", "kind": "fk",
+         "sql": FK_USERS},
+        {"name": "review_date", "label": "Дата пересмотра",
+         "kind": "date"},
+    ],
+}
