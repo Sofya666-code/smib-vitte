@@ -136,3 +136,18 @@ class UsersWindow(tk.Toplevel):
             return
         self.app.services.log("Изменение пользователя", str(user_id))
         self.refresh()
+
+    def reset_password(self) -> None:
+        user_id = self._selected()
+        if user_id is None:
+            return
+        password = "Tmp" + secrets.token_hex(4) + "!1"
+        assert not password_problems(password)
+        self.app.db.execute("UPDATE users SET password_hash = ?, "
+                            "failed_attempts = 0, is_active = 1 "
+                            "WHERE id = ?",
+                            (hash_password(password), user_id))
+        self.app.services.log("Сброс пароля", str(user_id))
+        messagebox.showinfo("Сброс пароля", f"Новый временный пароль: "
+                            f"{password}", parent=self)
+        self.refresh()
