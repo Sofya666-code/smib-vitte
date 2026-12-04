@@ -255,3 +255,45 @@ class SettingsWindow(tk.Toplevel):
         self.app.update_dashboard()
         messagebox.showinfo("Настройки", "Настройки сохранены",
                             parent=self)
+
+
+class PasswordDialog(tk.Toplevel):
+    """Смена собственного пароля с проверкой парольной политики."""
+
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.app = app
+        self.title("Смена пароля")
+        self.columnconfigure(1, weight=1)
+        self.fields = []
+        for n, label in enumerate(["Текущий пароль", "Новый пароль",
+                                   "Повтор нового пароля"]):
+            ttk.Label(self, text=label).grid(row=n, column=0, sticky="w",
+                                             **PAD)
+            entry = ttk.Entry(self, show="*", width=30)
+            entry.grid(row=n, column=1, sticky="ew", **PAD)
+            self.fields.append(entry)
+        ttk.Button(self, text="Сменить", command=self.save).grid(
+            row=3, column=1, sticky="e", **PAD)
+        self.transient(app.root)
+        self.grab_set()
+
+    def save(self) -> None:
+        old, new, repeat = (f.get() for f in self.fields)
+        if new != repeat:
+            messagebox.showwarning("Пароль", "Новые пароли не совпадают",
+                                   parent=self)
+            return
+        min_len = self.app.services.setting_int("min_password", 8)
+        problems = password_problems(new, min_len)
+        if problems:
+            messagebox.showwarning("Пароль", "Пароль должен содержать: "
+                                   + ", ".join(problems), parent=self)
+            return
+        try:
+            self.app.services.change_password(old, new)
+        except AuthError as exc:
+            messagebox.showerror("Пароль", str(exc), parent=self)
+            return
+        messagebox.showinfo("Пароль", "Пароль изменен", parent=self)
+        self.destroy()
