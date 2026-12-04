@@ -30,3 +30,38 @@ CREATE TABLE IF NOT EXISTS users (
     created_at DATE
 );
 
+CREATE TABLE IF NOT EXISTS asset_categories (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(150) NOT NULL UNIQUE,
+    description TEXT
+);
+
+CREATE TABLE IF NOT EXISTS assets (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(200) NOT NULL,
+    category_id INTEGER NOT NULL REFERENCES asset_categories(id),
+    department_id INTEGER REFERENCES departments(id),
+    owner_id INTEGER REFERENCES users(id),
+    confidentiality INTEGER NOT NULL CHECK (confidentiality BETWEEN 1 AND 3),
+    integrity INTEGER NOT NULL CHECK (integrity BETWEEN 1 AND 3),
+    availability INTEGER NOT NULL CHECK (availability BETWEEN 1 AND 3),
+    location VARCHAR(200),
+    description TEXT
+);
+
+CREATE TABLE IF NOT EXISTS threats (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(20) NOT NULL UNIQUE,
+    name VARCHAR(250) NOT NULL,
+    source VARCHAR(100),
+    description TEXT
+);
+
+CREATE TABLE IF NOT EXISTS vulnerabilities (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(250) NOT NULL,
+    category_id INTEGER REFERENCES asset_categories(id),
+    severity INTEGER NOT NULL CHECK (severity BETWEEN 1 AND 3),
+    description TEXT
+);
+
