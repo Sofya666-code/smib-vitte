@@ -297,3 +297,53 @@ class PasswordDialog(tk.Toplevel):
             return
         messagebox.showinfo("Пароль", "Пароль изменен", parent=self)
         self.destroy()
+
+
+class CabinetWindow(tk.Toplevel):
+    """Личный кабинет: профиль, свои обращения, смена пароля."""
+
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.app = app
+        session = app.services.session
+        self.title("Личный кабинет")
+        self.geometry("720x460")
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(2, weight=1)
+        user = app.db.query(
+            "SELECT u.full_name, u.login, u.position, u.email, "
+            "d.name AS dept FROM users u LEFT JOIN departments d "
+            "ON d.id = u.department_id WHERE u.id = ?",
+            (session.user_id,))[0]
+        box = ttk.LabelFrame(self, text="Профиль")
+        box.grid(row=0, column=0, sticky="ew", **PAD)
+        info = [("ФИО", user["full_name"]), ("Логин", user["login"]),
+                ("Роль", session.role_name),
+                ("Должность", user["position"] or "-"),
+                ("Подразделение", user["dept"] or "-"),
+                ("Почта", user["email"] or "-")]
+        for n, (label, value) in enumerate(info):
+            ttk.Label(box, text=label + ":").grid(row=n, column=0,
+                                                  sticky="w", padx=6)
+            ttk.Label(box, text=value).grid(row=n, column=1, sticky="w")
+        ttk.Label(self, text="Мои сообщения об инцидентах").grid(
+            row=1, column=0, sticky="w", **PAD)
+        tree = ttk.Treeview(self, columns=("d", "t", "s"),
+                            show="headings", height=6)
+        for key, text, width in (("d", "Дата", 90), ("t", "Инцидент", 420),
+                                 ("s", "Статус", 120)):
+            tree.heading(key, text=text)
+            tree.column(key, width=width, stretch=True)
+        tree.grid(row=2, column=0, sticky="nsew", **PAD)
+        for row in app.db.query(
+                "SELECT detected_at, title, status FROM incidents "
+                "WHERE reported_by = ? ORDER BY detected_at DESC",
+                (session.user_id,)):
+            tree.insert("", "end", values=(row["detected_at"],
+                                           row["title"], row["status"]))
+        bar = ttk.Frame(self)
+        bar.grid(row=3, column=0, sticky="e", **PAD)
+        ttk.Button(bar, text="Сообщить об инциденте",
+                   command=app.open_incidents).pack(side="left", padx=3)
+        ttk.Button(bar, text="Сменить пароль",
+                   command=lambda: PasswordDialog(app)).pack(side="left")
