@@ -83,3 +83,38 @@ class Database:
         if self.engine == "postgres":
             return sql.replace("?", "%s")
         return sql
+
+    def query(self, sql: str, params=()) -> list:
+        """Выполняет SELECT и возвращает список словарей."""
+        cur = self.conn.cursor()
+        try:
+            cur.execute(self._prepare(sql), tuple(params))
+            names = [d[0] for d in cur.description]
+            rows = cur.fetchall()
+        except Exception as exc:
+            self.conn.rollback()
+            raise DatabaseError(f"Ошибка запроса: {exc}") from exc
+        return [{n: _normalize(v) for n, v in zip(names, row)}
+                for row in rows]
+
+    def scalar(self, sql: str, params=()):
+        """Возвращает первое значение первой строки результата."""
+        rows = self.query(sql, params)
+        if not rows:
+            return None
+        return next(iter(rows[0].values()))
+
+    def execute(self, sql: str, params=()) -> int:
+        """Выполняет изменение данных и возвращает id новой записи."""
+        cur = self.conn.cursor()
+        try:
+            cur.execute(self._prepare(sql), tuple(params))
+            new_id = None
+            if "RETURNING" in sql.upper():
+                row = cur.fetchone()
+                new_id = row[0] if row else None
+            self.conn.commit()
+        except Exception as exc:
+            self.conn.rollback()
+            raise DatabaseError(self._friendly(exc)) from exc
+        return new_id
