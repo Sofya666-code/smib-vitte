@@ -25,3 +25,21 @@ def prepare_database() -> Database:
     if db.is_empty():
         seed(db)
     return db
+
+
+def main() -> None:
+    try:
+        db = prepare_database()
+    except DatabaseError as exc:
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showerror("Нет подключения к базе данных", str(exc))
+        return
+    root = tk.Tk()
+    App(root, db, Services(db))
+    root.mainloop()
+    db.close()
+
+
+if __name__ == "__main__":
+    main()
