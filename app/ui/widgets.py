@@ -152,3 +152,77 @@ class EditDialog(tk.Toplevel):
                 return
         self.result = data
         self.destroy()
+
+
+class TableWindow(tk.Toplevel):
+    """Окно реестра: таблица, поиск, кнопки и выгрузка в Excel."""
+
+    def __init__(self, app, spec: dict):
+        super().__init__(app.root)
+        self.app = app
+        self.spec = spec
+        self.section = spec["section"]
+        self.rows = []
+        self.title(spec["title"])
+        self.geometry(spec.get("geometry", "1000x520"))
+        self.minsize(700, 360)
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+        self._build_toolbar()
+        self._build_table()
+        self.refresh()
+
+    def _build_toolbar(self) -> None:
+        bar = ttk.Frame(self)
+        bar.grid(row=0, column=0, sticky="ew", **PAD)
+        bar.columnconfigure(1, weight=1)
+        ttk.Label(bar, text="Поиск:").grid(row=0, column=0)
+        self.search = tk.StringVar()
+        self.search.trace_add("write", lambda *_a: self._fill())
+        ttk.Entry(bar, textvariable=self.search).grid(
+            row=0, column=1, sticky="ew", padx=4)
+        session = self.app.services.session
+        col = 2
+        buttons = []
+        if session.can(self.section, "w") and self._fields():
+            buttons += [("Добавить", self.add), ("Изменить", self.edit)]
+        if session.can(self.section, "d"):
+            buttons.append(("Удалить", self.delete))
+        buttons += self.spec.get("extra_buttons", lambda _w: [])(self)
+        if session.can(self.section, "x"):
+            buttons.append(("В Excel", self.export))
+        buttons.append(("Обновить", self.refresh))
+        for text, command in buttons:
+            ttk.Button(bar, text=text, command=command).grid(
+                row=0, column=col, padx=2)
+            col += 1
+
+    def _build_table(self) -> None:
+        frame = ttk.Frame(self)
+        frame.grid(row=1, column=0, sticky="nsew", **PAD)
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        keys = [c[0] for c in self.spec["columns"]]
+        self.tree = ttk.Treeview(frame, columns=keys, show="headings",
+                                 selectmode="browse")
+        for key, label, width in self.spec["columns"]:
+            self.tree.heading(key, text=label,
+                              command=lambda k=key: self._sort(k))
+            self.tree.column(key, width=width, stretch=True)
+        scroll_y = ttk.Scrollbar(frame, orient="vertical",
+                                 command=self.tree.yview)
+        scroll_x = ttk.Scrollbar(frame, orient="horizontal",
+                                 command=self.tree.xview)
+        self.tree.configure(yscrollcommand=scroll_y.set,
+                            xscrollcommand=scroll_x.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        scroll_y.grid(row=0, column=1, sticky="ns")
+        scroll_x.grid(row=1, column=0, sticky="ew")
+        for level, color in (("Высокий", "#F4B183"),
+                             ("Средний", "#FFE699"),
+                             ("Низкий", "#C6E0B4")):
+            self.tree.tag_configure(level, background=color)
+        if self.app.services.session.can(self.section, "w"):
+            self.tree.bind("<Double-1>", lambda _e: self.edit())
+        self.status = ttk.Label(self, anchor="w")
+        self.status.grid(row=2, column=0, sticky="ew", **PAD)
