@@ -300,3 +300,73 @@ SETTINGS = [
     ("reports_dir", "reports", "Папка для отчетов"),
     ("audit_period", "12", "Период полного цикла аудитов, мес."),
 ]
+
+
+def seed(db) -> None:
+    """Заполняет пустую базу начальными данными."""
+    today = datetime.date.today().isoformat()
+    for code, name, descr in ROLES:
+        db.execute("INSERT INTO roles (code, name, description) "
+                   "VALUES (?, ?, ?)", (code, name, descr))
+    role_ids = {r["code"]: r["id"]
+                for r in db.query("SELECT id, code FROM roles")}
+    for row in DEPARTMENTS:
+        db.execute("INSERT INTO departments (name, head, phone, location) "
+                   "VALUES (?, ?, ?, ?)", row)
+    for login, pwd, fio, pos, email, dep, role in USERS:
+        db.execute(
+            "INSERT INTO users (login, password_hash, full_name, position, "
+            "email, department_id, role_id, is_active, failed_attempts, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?)",
+            (login, hash_password(pwd), fio, pos, email, dep,
+             role_ids[role], today))
+    for row in CATEGORIES:
+        db.execute("INSERT INTO asset_categories (name, description) "
+                   "VALUES (?, ?)", row)
+    for row in ASSETS:
+        db.execute(
+            "INSERT INTO assets (name, category_id, department_id, "
+            "owner_id, confidentiality, integrity, availability, location) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", row)
+    for row in THREATS:
+        db.execute("INSERT INTO threats (code, name, source) "
+                   "VALUES (?, ?, ?)", row)
+    for row in VULNERABILITIES:
+        db.execute("INSERT INTO vulnerabilities (name, category_id, "
+                   "severity) VALUES (?, ?, ?)", row)
+    for row in RISKS:
+        db.execute(
+            "INSERT INTO risks (asset_id, threat_id, vulnerability_id, "
+            "probability, impact, treatment, status, owner_id, "
+            "review_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", row)
+    for row in CONTROLS:
+        db.execute("INSERT INTO controls (code, name, control_type, cost, "
+                   "status) VALUES (?, ?, ?, ?, ?)", row)
+    for row in RISK_CONTROLS:
+        db.execute("INSERT INTO risk_controls (risk_id, control_id, "
+                   "residual_probability, residual_impact) "
+                   "VALUES (?, ?, ?, ?)", row)
+    for row in INCIDENTS:
+        db.execute(
+            "INSERT INTO incidents (title, description, asset_id, "
+            "reported_by, detected_at, severity, status, resolved_at, "
+            "resolution) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", row)
+    for row in AUDITS:
+        db.execute("INSERT INTO audits (title, planned_date, auditor_id, "
+                   "scope, status, result) VALUES (?, ?, ?, ?, ?, ?)", row)
+    for row in FINDINGS:
+        db.execute("INSERT INTO audit_findings (audit_id, finding, "
+                   "control_id, deadline, status) VALUES (?, ?, ?, ?, ?)",
+                   row)
+    for inc, name, text in ATTACHMENTS:
+        db.execute("INSERT INTO attachments (incident_id, file_name, "
+                   "file_data, uploaded_by, uploaded_at) "
+                   "VALUES (?, ?, ?, ?, ?)",
+                   (inc, name, text.encode("utf-8"), 2, today))
+    for row in SETTINGS:
+        db.execute("INSERT INTO settings (key, value, description) "
+                   "VALUES (?, ?, ?)", row)
+    db.execute("INSERT INTO action_log (user_id, action, details, "
+               "created_at) VALUES (?, ?, ?, ?)",
+               (1, "Инициализация", "Создана база и тестовые данные",
+                datetime.datetime.now().strftime("%Y-%m-%d %H:%M")))
