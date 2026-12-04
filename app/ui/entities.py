@@ -135,3 +135,30 @@ RISKS = {
          "kind": "date"},
     ],
 }
+
+CONTROLS = {
+    "title": "Меры защиты (ГОСТ Р ИСО/МЭК 27002-2021)",
+    "section": "controls",
+    "table": "controls",
+    "sql": ("SELECT id, code, name, control_type, cost, status "
+            "FROM controls ORDER BY id"),
+    "columns": [("id", "№", 40), ("code", "Пункт", 60),
+                ("name", "Мера защиты", 420),
+                ("control_type", "Тип", 130), ("cost", "Стоимость, руб.",
+                                               110),
+                ("status", "Статус", 110)],
+    "fields": [
+        {"name": "code", "label": "Пункт стандарта", "kind": "text",
+         "required": True},
+        {"name": "name", "label": "Наименование меры", "kind": "text",
+         "required": True},
+        {"name": "control_type", "label": "Тип меры", "kind": "choice",
+         "required": True, "options": ["Организационная", "Техническая",
+                                       "Физическая", "Правовая"]},
+        {"name": "cost", "label": "Стоимость, руб.", "kind": "money",
+         "required": True},
+        {"name": "status", "label": "Статус", "kind": "choice",
+         "required": True,
+         "options": ["Планируется", "Внедряется", "Внедрена"]},
+    ],
+}
