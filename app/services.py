@@ -36,3 +36,12 @@ class Services:
         self.db.execute("UPDATE settings SET value = ? WHERE key = ?",
                         (value, key))
         self.log("Изменение настроек", f"{key} = {value}")
+
+    # ----- журнал -----
+    def log(self, action: str, details: str = "") -> None:
+        """Записывает действие пользователя в журнал аудита."""
+        user_id = self.session.user_id if self.session else None
+        stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+        self.db.execute("INSERT INTO action_log (user_id, action, details, "
+                        "created_at) VALUES (?, ?, ?, ?)",
+                        (user_id, action, details, stamp))
