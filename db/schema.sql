@@ -96,3 +96,57 @@ CREATE TABLE IF NOT EXISTS risk_controls (
     residual_impact INTEGER NOT NULL CHECK (residual_impact BETWEEN 1 AND 5)
 );
 
+CREATE TABLE IF NOT EXISTS incidents (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(250) NOT NULL,
+    description TEXT,
+    asset_id INTEGER REFERENCES assets(id),
+    reported_by INTEGER REFERENCES users(id),
+    detected_at DATE NOT NULL,
+    severity VARCHAR(20) NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    resolved_at DATE,
+    resolution TEXT
+);
+
+CREATE TABLE IF NOT EXISTS attachments (
+    id SERIAL PRIMARY KEY,
+    incident_id INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+    file_name VARCHAR(250) NOT NULL,
+    file_data BYTEA NOT NULL,
+    uploaded_by INTEGER REFERENCES users(id),
+    uploaded_at DATE
+);
+
+CREATE TABLE IF NOT EXISTS audits (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(250) NOT NULL,
+    planned_date DATE NOT NULL,
+    auditor_id INTEGER REFERENCES users(id),
+    scope TEXT,
+    status VARCHAR(30) NOT NULL,
+    result TEXT
+);
+
+CREATE TABLE IF NOT EXISTS audit_findings (
+    id SERIAL PRIMARY KEY,
+    audit_id INTEGER NOT NULL REFERENCES audits(id) ON DELETE CASCADE,
+    finding TEXT NOT NULL,
+    control_id INTEGER REFERENCES controls(id),
+    deadline DATE,
+    status VARCHAR(30) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS action_log (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id),
+    action VARCHAR(100) NOT NULL,
+    details TEXT,
+    created_at TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key VARCHAR(50) PRIMARY KEY,
+    value VARCHAR(250) NOT NULL,
+    description VARCHAR(250)
+);
