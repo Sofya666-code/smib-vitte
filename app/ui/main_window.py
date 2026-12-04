@@ -50,3 +50,82 @@ class App:
         self.services.log("Выход из системы")
         self.services.session = None
         self.show_login()
+
+    def reports_dir(self) -> Path:
+        folder = Path(self.services.setting("reports_dir", "reports"))
+        return folder if folder.is_absolute() else BASE_DIR / folder
+
+    # ----- меню -----
+    def _build_menu(self) -> None:
+        """Меню собирается с учетом прав роли."""
+        can = self.services.session.can
+        menu = tk.Menu(self.root)
+        file_menu = tk.Menu(menu, tearoff=False)
+        if can("reports", "x"):
+            file_menu.add_command(label="Формирование отчетов...",
+                                  command=lambda: ReportDialog(self))
+            file_menu.add_separator()
+        file_menu.add_command(label="Выход", command=self.root.destroy)
+        menu.add_cascade(label="Файл", menu=file_menu)
+        if can("assets"):
+            reg = tk.Menu(menu, tearoff=False)
+            reg.add_command(label="Информационные активы",
+                            command=lambda: self.open(entities.ASSETS))
+            if can("threats"):
+                reg.add_command(label="Угрозы",
+                                command=lambda: self.open(entities.THREATS))
+                reg.add_command(
+                    label="Уязвимости",
+                    command=lambda: self.open(entities.VULNERABILITIES))
+            if can("departments"):
+                reg.add_command(
+                    label="Подразделения",
+                    command=lambda: self.open(entities.DEPARTMENTS))
+            menu.add_cascade(label="Реестры", menu=reg)
+        if can("risks"):
+            risk = tk.Menu(menu, tearoff=False)
+            risk.add_command(label="Реестр рисков",
+                             command=lambda: self.open(entities.RISKS))
+            risk.add_command(label="Карта рисков",
+                             command=lambda: self.single(
+                                 "matrix", RiskMatrixWindow))
+            risk.add_command(label="Меры защиты",
+                             command=lambda: self.open(entities.CONTROLS))
+            menu.add_cascade(label="Риски", menu=risk)
+        inc = tk.Menu(menu, tearoff=False)
+        inc.add_command(label="Журнал инцидентов",
+                        command=self.open_incidents)
+        menu.add_cascade(label="Инциденты", menu=inc)
+        if can("audits"):
+            aud = tk.Menu(menu, tearoff=False)
+            aud.add_command(label="План аудитов",
+                            command=lambda: self.open(entities.AUDITS))
+            aud.add_command(label="Несоответствия",
+                            command=lambda: self.open(entities.FINDINGS))
+            menu.add_cascade(label="Аудит", menu=aud)
+        if can("users"):
+            adm = tk.Menu(menu, tearoff=False)
+            adm.add_command(label="Пользователи и роли",
+                            command=lambda: self.single("users",
+                                                        UsersWindow))
+            adm.add_command(label="Журнал действий",
+                            command=lambda: self.open(entities.LOG))
+            adm.add_command(label="Настройки системы",
+                            command=lambda: self.single("settings",
+                                                        SettingsWindow))
+            menu.add_cascade(label="Администрирование", menu=adm)
+        service = tk.Menu(menu, tearoff=False)
+        service.add_command(label="Личный кабинет",
+                            command=lambda: self.single("cabinet",
+                                                        CabinetWindow))
+        service.add_command(label="Сменить пароль",
+                            command=lambda: PasswordDialog(self))
+        service.add_command(label="Выйти из учетной записи",
+                            command=self.logout)
+        menu.add_cascade(label="Сервис", menu=service)
+        help_menu = tk.Menu(menu, tearoff=False)
+        help_menu.add_command(label="Справка по системе",
+                              command=lambda: self.single("help",
+                                                          HelpWindow))
+        menu.add_cascade(label="Справка", menu=help_menu)
+        self.root.config(menu=menu)
