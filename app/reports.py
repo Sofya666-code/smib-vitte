@@ -68,3 +68,16 @@ def export_risk_register(services, folder: Path) -> Path:
     path = folder / f"Реестр рисков {_stamp()}.xlsx"
     wb.save(path)
     return path
+
+
+def export_table(title: str, headers: list, rows: list,
+                 folder: Path) -> Path:
+    """Выгрузка произвольной таблицы окна в Excel."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = title[:30]
+    _write_sheet(ws, headers, rows, [max(10, len(h) + 4) for h in headers])
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{title} {_stamp()}.xlsx"
+    wb.save(path)
+    return path
