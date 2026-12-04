@@ -50,3 +50,17 @@ def check_password(password: str, stored: str) -> bool:
                                bytes.fromhex(salt), ITERATIONS)
     # compare_digest защищает от атаки по времени сравнения
     return hmac.compare_digest(test.hex(), digest)
+
+
+def password_problems(password: str, min_length: int = 8) -> list:
+    """Проверяет пароль на соответствие парольной политике."""
+    problems = []
+    if len(password) < min_length:
+        problems.append(f"длина не менее {min_length} символов")
+    if not any(ch.isdigit() for ch in password):
+        problems.append("хотя бы одна цифра")
+    if not any(ch.isalpha() for ch in password):
+        problems.append("хотя бы одна буква")
+    if password.lower() == password or password.upper() == password:
+        problems.append("строчные и прописные буквы")
+    return problems
