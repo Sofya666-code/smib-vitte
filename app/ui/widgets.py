@@ -272,3 +272,64 @@ class TableWindow(tk.Toplevel):
                        reverse=reverse)
         self._sort_key = None if reverse else key
         self._fill()
+
+    def selected_id(self):
+        """Возвращает id выбранной строки или None."""
+        sel = self.tree.selection()
+        if not sel:
+            messagebox.showinfo("Выбор записи", "Сначала выберите строку "
+                                "в таблице", parent=self)
+            return None
+        return int(sel[0])
+
+    def _fields(self) -> list:
+        """Поля формы с учетом роли (у сотрудника форма короче)."""
+        chooser = self.spec.get("fields_for")
+        if chooser:
+            return chooser(self.app)
+        return self.spec.get("fields", [])
+
+    def _record(self, record_id: int) -> dict:
+        return self.app.db.query(
+            f"SELECT * FROM {self.spec['table']} WHERE id = ?",
+            (record_id,))[0]
+
+    def add(self) -> None:
+        defaults = self.spec.get("defaults", lambda _a: {})(self.app)
+        dlg = EditDialog(self, self.app, "Новая запись: "
+                         + self.spec["title"], self._fields(), defaults)
+        self.wait_window(dlg)
+        if dlg.result is None:
+            return
+        # Служебные поля (автор, статус) заполняются автоматически
+        dlg.result.update(self.spec.get("insert_extra",
+                                        lambda _a: {})(self.app))
+        names = list(dlg.result)
+        sql = (f"INSERT INTO {self.spec['table']} ({', '.join(names)}) "
+               f"VALUES ({', '.join('?' * len(names))}) RETURNING id")
+        self._save(sql, list(dlg.result.values()), "Добавление")
+
+    def edit(self) -> None:
+        record_id = self.selected_id()
+        if record_id is None:
+            return
+        dlg = EditDialog(self, self.app, "Изменение записи №"
+                         f"{record_id}", self._fields(),
+                         self._record(record_id))
+        self.wait_window(dlg)
+        if dlg.result is None:
+            return
+        sets = ", ".join(f"{n} = ?" for n in dlg.result)
+        sql = f"UPDATE {self.spec['table']} SET {sets} WHERE id = ?"
+        self._save(sql, list(dlg.result.values()) + [record_id],
+                   "Изменение")
+
+    def _save(self, sql: str, params: list, action: str) -> None:
+        try:
+            self.app.db.execute(sql, params)
+            self.app.services.log(action, self.spec["title"])
+        except DatabaseError as exc:
+            messagebox.showerror("Ошибка сохранения", str(exc),
+                                 parent=self)
+        self.refresh()
+        self.app.update_dashboard()
