@@ -155,3 +155,60 @@ class AttachmentsWindow(tk.Toplevel):
             data = self.app.db.scalar("SELECT file_data FROM attachments "
                                       "WHERE id = ?", (item["id"],))
             Path(target).write_bytes(bytes(data))
+
+
+class ReportDialog(tk.Toplevel):
+    """Выбор вида отчета и периода, формирование файла."""
+
+    KINDS = ["Реестр рисков (Excel)", "Отчет об инцидентах (Word)",
+             "Сводный отчет о состоянии СМИБ (Word)"]
+
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.app = app
+        self.title("Формирование отчетов")
+        self.resizable(True, False)
+        self.columnconfigure(1, weight=1)
+        ttk.Label(self, text="Вид отчета").grid(row=0, column=0,
+                                                sticky="w", **PAD)
+        self.kind = ttk.Combobox(self, values=self.KINDS, state="readonly",
+                                 width=42)
+        self.kind.current(0)
+        self.kind.grid(row=0, column=1, sticky="ew", **PAD)
+        today = datetime.date.today()
+        ttk.Label(self, text="Период с").grid(row=1, column=0,
+                                              sticky="w", **PAD)
+        self.date_from = ttk.Entry(self)
+        self.date_from.insert(0, today.replace(day=1).strftime("%d.%m.%Y"))
+        self.date_from.grid(row=1, column=1, sticky="ew", **PAD)
+        ttk.Label(self, text="по").grid(row=2, column=0, sticky="w", **PAD)
+        self.date_to = ttk.Entry(self)
+        self.date_to.insert(0, today.strftime("%d.%m.%Y"))
+        self.date_to.grid(row=2, column=1, sticky="ew", **PAD)
+        ttk.Button(self, text="Сформировать", command=self.build).grid(
+            row=3, column=1, sticky="e", **PAD)
+        self.transient(app.root)
+        self.grab_set()
+
+    def build(self) -> None:
+        try:
+            start = parse_date(self.date_from.get())
+            end = parse_date(self.date_to.get())
+        except ValidationError as exc:
+            messagebox.showwarning("Период", str(exc), parent=self)
+            return
+        if start > end:
+            messagebox.showwarning("Период", "Начало периода позже его "
+                                   "окончания", parent=self)
+            return
+        folder = self.app.reports_dir()
+        kind = self.kind.current()
+        if kind == 0:
+            path = reports.export_risk_register(self.app.services, folder)
+        elif kind == 1:
+            path = reports.export_incident_report(self.app.services, start,
+                                                  end, folder)
+        else:
+            path = reports.export_smib_summary(self.app.services, folder)
+        messagebox.showinfo("Отчет готов", f"Файл сохранен:\n{path}",
+                            parent=self)
