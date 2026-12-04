@@ -225,3 +225,85 @@ INCIDENTS = {
     "insert_extra": _incident_extra,
     "defaults": _today,
 }
+
+AUDITS = {
+    "title": "План внутренних аудитов ИБ",
+    "section": "audits",
+    "table": "audits",
+    "sql": ("SELECT a.id, a.planned_date, a.title, u.full_name AS "
+            "auditor, a.status, a.result FROM audits a "
+            "LEFT JOIN users u ON u.id = a.auditor_id "
+            "ORDER BY a.planned_date"),
+    "columns": [("id", "№", 40), ("planned_date", "Дата", 85),
+                ("title", "Аудит", 340), ("auditor", "Аудитор", 190),
+                ("status", "Статус", 110), ("result", "Результат", 220)],
+    "fields": [
+        {"name": "title", "label": "Наименование аудита", "kind": "text",
+         "required": True},
+        {"name": "planned_date", "label": "Плановая дата", "kind": "date",
+         "required": True},
+        {"name": "auditor_id", "label": "Аудитор", "kind": "fk",
+         "sql": FK_USERS},
+        {"name": "scope", "label": "Область аудита", "kind": "memo"},
+        {"name": "status", "label": "Статус", "kind": "choice",
+         "required": True,
+         "options": ["Запланирован", "Проводится", "Проведен"]},
+        {"name": "result", "label": "Результат", "kind": "memo"},
+    ],
+}
+
+FINDINGS = {
+    "title": "Несоответствия по результатам аудитов",
+    "section": "audits",
+    "table": "audit_findings",
+    "sql": ("SELECT f.id, a.title AS audit, f.finding, c.code AS ctrl, "
+            "f.deadline, f.status FROM audit_findings f "
+            "JOIN audits a ON a.id = f.audit_id "
+            "LEFT JOIN controls c ON c.id = f.control_id ORDER BY f.id"),
+    "columns": [("id", "№", 40), ("audit", "Аудит", 260),
+                ("finding", "Несоответствие", 380),
+                ("ctrl", "Мера", 60), ("deadline", "Срок", 85),
+                ("status", "Статус", 90)],
+    "fields": [
+        {"name": "audit_id", "label": "Аудит", "kind": "fk",
+         "sql": FK_AUDITS, "required": True},
+        {"name": "finding", "label": "Несоответствие", "kind": "memo",
+         "required": True},
+        {"name": "control_id", "label": "Корректирующая мера",
+         "kind": "fk", "sql": FK_CONTROLS},
+        {"name": "deadline", "label": "Срок устранения", "kind": "date"},
+        {"name": "status", "label": "Статус", "kind": "choice",
+         "required": True, "options": ["Открыто", "Устранено"]},
+    ],
+}
+
+DEPARTMENTS = {
+    "title": "Подразделения университета",
+    "section": "departments",
+    "table": "departments",
+    "sql": "SELECT id, name, head, phone, location FROM departments "
+           "ORDER BY name",
+    "columns": [("id", "№", 40), ("name", "Подразделение", 300),
+                ("head", "Руководитель", 160), ("phone", "Телефон", 80),
+                ("location", "Адрес", 260)],
+    "fields": [
+        {"name": "name", "label": "Наименование", "kind": "text",
+         "required": True},
+        {"name": "head", "label": "Руководитель", "kind": "text"},
+        {"name": "phone", "label": "Внутренний телефон", "kind": "text"},
+        {"name": "location", "label": "Адрес", "kind": "text"},
+    ],
+}
+
+LOG = {
+    "title": "Журнал действий пользователей",
+    "section": "log",
+    "table": "action_log",
+    "sql": ("SELECT l.id, l.created_at, u.login, l.action, l.details "
+            "FROM action_log l LEFT JOIN users u ON u.id = l.user_id "
+            "ORDER BY l.id DESC"),
+    "columns": [("id", "№", 50), ("created_at", "Время", 130),
+                ("login", "Пользователь", 110), ("action", "Действие",
+                                                 170),
+                ("details", "Подробности", 400)],
+}
