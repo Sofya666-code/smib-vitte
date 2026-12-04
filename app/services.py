@@ -122,3 +122,25 @@ class Services:
                 row["residual"] = row["score"]
             row["residual_level"] = self.risk_level(row["residual"])
         return rows
+
+    def dashboard(self) -> dict:
+        """Сводные показатели для главного окна."""
+        risks = self.risk_register()
+        high = sum(1 for r in risks if r["level"] == LEVEL_HIGH)
+        q = self.db.scalar
+        if self.session and self.session.role == "employee":
+            # Сотрудник видит только свои обращения
+            own = q("SELECT COUNT(*) FROM incidents WHERE status <> "
+                    "'Закрыт' AND reported_by = ?", (self.session.user_id,))
+            return {"open_incidents": own}
+        return {
+            "assets": q("SELECT COUNT(*) FROM assets"),
+            "risks": len(risks),
+            "high": high,
+            "open_incidents": q("SELECT COUNT(*) FROM incidents "
+                                "WHERE status <> 'Закрыт'"),
+            "controls": q("SELECT COUNT(*) FROM controls "
+                          "WHERE status = 'Внедрена'"),
+            "audits": q("SELECT COUNT(*) FROM audits "
+                        "WHERE status = 'Запланирован'"),
+        }
