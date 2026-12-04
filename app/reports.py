@@ -143,3 +143,39 @@ def export_incident_report(services, date_from: str, date_to: str,
     doc.save(path)
     services.log("Отчет", f"Инциденты {date_from} - {date_to}")
     return path
+
+
+def export_smib_summary(services, folder: Path) -> Path:
+    """Сводный отчет о состоянии СМИБ в Word."""
+    org = services.setting("org_name")
+    doc = _base_document("Сводный отчет о состоянии системы менеджмента "
+                         "информационной безопасности", org)
+    stats = services.dashboard()
+    doc.add_paragraph(
+        f"Учтено информационных активов: {stats['assets']}. "
+        f"Рисков в реестре: {stats['risks']}, из них высоких: "
+        f"{stats['high']}. Открытых инцидентов: "
+        f"{stats['open_incidents']}. Внедренных мер защиты: "
+        f"{stats['controls']}. Запланированных аудитов: "
+        f"{stats['audits']}.")
+    doc.add_paragraph("Реестр рисков").runs[0].bold = True
+    _add_table(doc, ["№", "Актив", "Угроза", "Риск", "Уровень",
+                     "Остаточный", "Обработка"],
+               [[r["id"], r["asset"], r["threat_code"], r["score"],
+                 r["level"], r["residual"], r["treatment"]]
+                for r in services.risk_register()])
+    doc.add_paragraph()
+    doc.add_paragraph("План аудитов").runs[0].bold = True
+    audits = services.db.query("SELECT title, planned_date, status "
+                               "FROM audits ORDER BY planned_date")
+    _add_table(doc, ["Аудит", "Дата", "Статус"],
+               [[a["title"], a["planned_date"], a["status"]]
+                for a in audits])
+    doc.add_paragraph()
+    doc.add_paragraph(f"Сформировано в АИС «СМИБ-Витте». "
+                      f"Разработчик: {AUTHOR}.")
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"Сводный отчет СМИБ {_stamp()}.docx"
+    doc.save(path)
+    services.log("Отчет", "Сводный отчет СМИБ")
+    return path
