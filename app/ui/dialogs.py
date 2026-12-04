@@ -212,3 +212,46 @@ class ReportDialog(tk.Toplevel):
             path = reports.export_smib_summary(self.app.services, folder)
         messagebox.showinfo("Отчет готов", f"Файл сохранен:\n{path}",
                             parent=self)
+
+
+class SettingsWindow(tk.Toplevel):
+    """Панель настроек системы (только администратор)."""
+
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.app = app
+        self.title("Настройки системы")
+        self.columnconfigure(1, weight=1)
+        self.entries = {}
+        rows = app.db.query("SELECT key, value, description FROM settings "
+                            "ORDER BY key")
+        for n, row in enumerate(rows):
+            ttk.Label(self, text=row["description"]).grid(
+                row=n, column=0, sticky="w", **PAD)
+            entry = ttk.Entry(self, width=46)
+            entry.insert(0, row["value"])
+            entry.grid(row=n, column=1, sticky="ew", **PAD)
+            self.entries[row["key"]] = entry
+        ttk.Button(self, text="Сохранить", command=self.save).grid(
+            row=len(rows), column=1, sticky="e", **PAD)
+
+    def save(self) -> None:
+        values = {k: e.get().strip() for k, e in self.entries.items()}
+        numeric = ("low_max", "medium_max", "min_password", "max_attempts",
+                   "audit_period")
+        for key in numeric:
+            if key in values and not values[key].isdigit():
+                messagebox.showwarning("Настройки", "Числовые параметры "
+                                       "должны быть целыми числами",
+                                       parent=self)
+                return
+        if int(values["low_max"]) >= int(values["medium_max"]):
+            messagebox.showwarning("Настройки", "Граница низкого риска "
+                                   "должна быть меньше границы среднего",
+                                   parent=self)
+            return
+        for key, value in values.items():
+            self.app.services.save_setting(key, value)
+        self.app.update_dashboard()
+        messagebox.showinfo("Настройки", "Настройки сохранены",
+                            parent=self)
