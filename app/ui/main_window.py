@@ -129,3 +129,54 @@ class App:
                                                           HelpWindow))
         menu.add_cascade(label="Справка", menu=help_menu)
         self.root.config(menu=menu)
+
+    # ----- сводка -----
+    def _build_dashboard(self) -> None:
+        session = self.services.session
+        frame = ttk.Frame(self.root, padding=12)
+        frame.pack(fill="both", expand=True)
+        for col in range(3):
+            frame.columnconfigure(col, weight=1)
+        ttk.Label(frame, text=f"{session.user['full_name']} "
+                  f"({session.role_name})",
+                  font=("Segoe UI", 12, "bold")).grid(
+            row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
+        captions = [("assets", "Информационных активов"),
+                    ("risks", "Рисков в реестре"),
+                    ("high", "Высоких рисков"),
+                    ("open_incidents", "Открытых инцидентов"),
+                    ("controls", "Внедренных мер защиты"),
+                    ("audits", "Запланированных аудитов")]
+        if session.role == "employee":
+            captions = [("open_incidents", "Мои открытые обращения")]
+        for n, (key, text) in enumerate(captions):
+            tile = ttk.LabelFrame(frame, text=text, padding=10)
+            tile.grid(row=1 + n // 3, column=n % 3, sticky="nsew",
+                      padx=5, pady=5)
+            value = ttk.Label(tile, font=("Segoe UI", 22, "bold"))
+            value.pack()
+            self.tiles[key] = value
+        quick = ttk.LabelFrame(frame, text="Быстрые действия", padding=8)
+        quick.grid(row=4, column=0, columnspan=3, sticky="ew", pady=10)
+        actions = [("Сообщить об инциденте", self.open_incidents),
+                   ("Личный кабинет",
+                    lambda: self.single("cabinet", CabinetWindow))]
+        if session.can("risks"):
+            actions = [("Реестр рисков",
+                        lambda: self.open(entities.RISKS)),
+                       ("Карта рисков",
+                        lambda: self.single("matrix", RiskMatrixWindow)),
+                       ("Отчеты", lambda: ReportDialog(self))] + actions
+        for text, command in actions:
+            ttk.Button(quick, text=text, command=command).pack(
+                side="left", padx=4, **{"pady": 2})
+        self.update_dashboard()
+
+    def update_dashboard(self) -> None:
+        """Обновляет числа на плитках главного окна."""
+        if not self.tiles:
+            return
+        stats = self.services.dashboard()
+        for key, label in list(self.tiles.items()):
+            if label.winfo_exists():
+                label.config(text=str(stats.get(key, 0)))
