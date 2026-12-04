@@ -101,3 +101,24 @@ class Services:
         if score <= medium:
             return LEVEL_MEDIUM
         return LEVEL_HIGH
+
+    def risk_register(self) -> list:
+        """Реестр рисков с исходной и остаточной оценкой."""
+        rows = self.db.query(
+            "SELECT r.id, a.name AS asset, t.code AS threat_code, "
+            "t.name AS threat, v.name AS vulnerability, r.probability, "
+            "r.impact, r.treatment, r.status, u.full_name AS owner, "
+            "r.review_date, "
+            "(SELECT MIN(rc.residual_probability * rc.residual_impact) "
+            " FROM risk_controls rc WHERE rc.risk_id = r.id) AS residual "
+            "FROM risks r JOIN assets a ON a.id = r.asset_id "
+            "JOIN threats t ON t.id = r.threat_id "
+            "LEFT JOIN vulnerabilities v ON v.id = r.vulnerability_id "
+            "LEFT JOIN users u ON u.id = r.owner_id ORDER BY r.id")
+        for row in rows:
+            row["score"] = row["probability"] * row["impact"]
+            row["level"] = self.risk_level(row["score"])
+            if row["residual"] is None:
+                row["residual"] = row["score"]
+            row["residual_level"] = self.risk_level(row["residual"])
+        return rows
