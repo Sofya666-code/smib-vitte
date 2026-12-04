@@ -15,3 +15,82 @@ FK_AUDITS = "SELECT id, title FROM audits ORDER BY planned_date"
 
 SCALE_3 = {"kind": "int", "min": 1, "max": 3, "required": True}
 SCALE_5 = {"kind": "int", "min": 1, "max": 5, "required": True}
+
+
+def _today(_app) -> dict:
+    return {"detected_at": datetime.date.today().isoformat()}
+
+
+ASSETS = {
+    "title": "Реестр информационных активов",
+    "section": "assets",
+    "table": "assets",
+    "sql": ("SELECT a.id, a.name, c.name AS category, d.name AS dept, "
+            "u.full_name AS owner, a.confidentiality, a.integrity, "
+            "a.availability, a.location FROM assets a "
+            "JOIN asset_categories c ON c.id = a.category_id "
+            "LEFT JOIN departments d ON d.id = a.department_id "
+            "LEFT JOIN users u ON u.id = a.owner_id ORDER BY a.id"),
+    "columns": [("id", "№", 40), ("name", "Актив", 230),
+                ("category", "Категория", 150),
+                ("dept", "Подразделение", 190),
+                ("owner", "Владелец", 170), ("confidentiality", "К", 40),
+                ("integrity", "Ц", 40), ("availability", "Д", 40),
+                ("location", "Размещение", 150)],
+    "fields": [
+        {"name": "name", "label": "Наименование", "kind": "text",
+         "required": True},
+        {"name": "category_id", "label": "Категория", "kind": "fk",
+         "sql": FK_CATEGORIES, "required": True},
+        {"name": "department_id", "label": "Подразделение", "kind": "fk",
+         "sql": FK_DEPARTMENTS},
+        {"name": "owner_id", "label": "Владелец", "kind": "fk",
+         "sql": FK_USERS},
+        dict(SCALE_3, name="confidentiality",
+             label="Конфиденциальность (1-3)"),
+        dict(SCALE_3, name="integrity", label="Целостность (1-3)"),
+        dict(SCALE_3, name="availability", label="Доступность (1-3)"),
+        {"name": "location", "label": "Размещение", "kind": "text"},
+        {"name": "description", "label": "Описание", "kind": "memo"},
+    ],
+}
+
+THREATS = {
+    "title": "Угрозы (БДУ ФСТЭК России)",
+    "section": "threats",
+    "table": "threats",
+    "sql": "SELECT id, code, name, source FROM threats ORDER BY code",
+    "columns": [("id", "№", 40), ("code", "Код", 80),
+                ("name", "Наименование угрозы", 520),
+                ("source", "Источник", 170)],
+    "fields": [
+        {"name": "code", "label": "Код УБИ", "kind": "text",
+         "required": True},
+        {"name": "name", "label": "Наименование", "kind": "text",
+         "required": True},
+        {"name": "source", "label": "Источник угрозы", "kind": "choice",
+         "options": ["Внешний нарушитель", "Внутренний нарушитель",
+                     "Техногенный", "Природный"], "required": True},
+        {"name": "description", "label": "Описание", "kind": "memo"},
+    ],
+}
+
+VULNERABILITIES = {
+    "title": "Уязвимости",
+    "section": "vulnerabilities",
+    "table": "vulnerabilities",
+    "sql": ("SELECT v.id, v.name, c.name AS category, v.severity "
+            "FROM vulnerabilities v LEFT JOIN asset_categories c "
+            "ON c.id = v.category_id ORDER BY v.id"),
+    "columns": [("id", "№", 40), ("name", "Уязвимость", 460),
+                ("category", "Категория активов", 200),
+                ("severity", "Критичность", 90)],
+    "fields": [
+        {"name": "name", "label": "Наименование", "kind": "text",
+         "required": True},
+        {"name": "category_id", "label": "Категория активов",
+         "kind": "fk", "sql": FK_CATEGORIES},
+        dict(SCALE_3, name="severity", label="Критичность (1-3)"),
+        {"name": "description", "label": "Описание", "kind": "memo"},
+    ],
+}
