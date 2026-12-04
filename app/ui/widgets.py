@@ -333,3 +333,24 @@ class TableWindow(tk.Toplevel):
                                  parent=self)
         self.refresh()
         self.app.update_dashboard()
+
+    def delete(self) -> None:
+        record_id = self.selected_id()
+        if record_id is None:
+            return
+        if not messagebox.askyesno("Удаление", f"Удалить запись "
+                                   f"№{record_id}?", parent=self):
+            return
+        self._save(f"DELETE FROM {self.spec['table']} WHERE id = ?",
+                   [record_id], "Удаление")
+
+    def export(self) -> None:
+        from app.reports import export_table
+        headers = [c[1] for c in self.spec["columns"]]
+        keys = [c[0] for c in self.spec["columns"]]
+        rows = [[r.get(k) for k in keys] for r in self.rows]
+        path = export_table(self.spec["title"], headers, rows,
+                            self.app.reports_dir())
+        self.app.services.log("Выгрузка в Excel", self.spec["title"])
+        messagebox.showinfo("Выгрузка", f"Файл сохранен:\n{path}",
+                            parent=self)
