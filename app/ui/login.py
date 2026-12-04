@@ -38,3 +38,19 @@ class LoginWindow(ttk.Frame):
 
     def _toggle(self) -> None:
         self.password.config(show="" if self.show.get() else "*")
+
+    def _submit(self) -> None:
+        """Проверка заполнения и попытка входа."""
+        login = self.login.get().strip()
+        password = self.password.get()
+        if not login or not password:
+            messagebox.showwarning("Вход", "Введите логин и пароль")
+            return
+        try:
+            session = self.services.login(login, password)
+        except AuthError as exc:
+            messagebox.showerror("Вход не выполнен", str(exc))
+            self.password.delete(0, "end")
+            return
+        self.master.unbind("<Return>")
+        self.on_success(session)
