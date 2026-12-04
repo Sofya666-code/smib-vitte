@@ -24,7 +24,7 @@
 ## Установка
 
 ```
-git clone <адрес репозитория>
+git clone https://github.com/Sofya666-code/smib-vitte.git
 cd smib-vitte
 python -m venv .venv
 .venv\Scripts\activate        (Windows)   |   source .venv/bin/activate   (Linux, macOS)
