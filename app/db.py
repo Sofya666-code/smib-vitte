@@ -30,3 +30,12 @@ def _normalize(value):
     if isinstance(value, memoryview):
         return value.tobytes()
     return value
+
+
+def _schema_for_sqlite(sql: str) -> str:
+    """Переводит скрипт PostgreSQL в синтаксис SQLite."""
+    sql = sql.replace("SERIAL PRIMARY KEY",
+                      "INTEGER PRIMARY KEY AUTOINCREMENT")
+    sql = sql.replace("BYTEA", "BLOB")
+    sql = re.sub(r"NUMERIC\(\d+,\s*\d+\)", "REAL", sql)
+    return sql
